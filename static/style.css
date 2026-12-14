@@ -295,18 +295,45 @@ body.has-dl .platforms{display:none}
 .floor{animation-duration:4.8s}
 @media(prefers-reduced-motion:reduce){.orb-wrap{animation:float 4.8s ease-in-out infinite!important;animation-iteration-count:infinite!important}}
 
-/* ── square 3D orb ── */
-.orb,.orb-body,.orb-rim,.orb-rim::before,.core{border-radius:27%}
+
+/* ── 3D black sphere orb ── */
 .orb{transform-style:preserve-3d}
-.orb::before,.orb::after{content:"";position:absolute;inset:0;border-radius:27%;pointer-events:none}
-.orb::before{transform:translateZ(-26px);background:linear-gradient(145deg,#2a2a2e,#0c0c0e 70%);
-  box-shadow:0 34px 60px rgba(0,0,0,.75),0 0 70px rgba(255,255,255,.06)}
-.orb::after{transform:translateZ(-13px);background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,0) 45%,rgba(0,0,0,.5));
-  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
-.orb-body{transform:translateZ(0);
-  box-shadow:inset 0 2px 3px rgba(255,255,255,.28),inset 0 -14px 26px rgba(0,0,0,.85),
-    inset 12px 0 26px rgba(0,0,0,.45),inset -12px 0 26px rgba(255,255,255,.07),inset 0 0 40px rgba(0,0,0,.9)}
-.orb-gloss{left:10%;top:5%;width:52%;height:26%;border-radius:40%}
-.pring{inset:-5.5%;width:111%;height:111%;rotate:0deg}
-.pring rect{fill:none;stroke-width:1.1}
-.pop-orb{border-radius:27%}
+.orb-body{
+  background:
+    radial-gradient(circle at 30% 24%,rgba(255,255,255,.34) 0%,rgba(255,255,255,.10) 16%,rgba(255,255,255,0) 38%),
+    radial-gradient(circle at 68% 82%,rgba(120,130,255,.20) 0%,rgba(120,130,255,0) 46%),
+    radial-gradient(circle at 50% 50%,#2b2b30 0%,#17171a 52%,#060607 88%,#000 100%);
+  box-shadow:inset -26px -30px 60px rgba(0,0,0,.92),inset 14px 16px 34px rgba(255,255,255,.10),
+    inset 0 0 0 1px rgba(255,255,255,.10),0 42px 70px rgba(0,0,0,.8),0 0 90px rgba(255,255,255,.07)}
+.orb-body::before{content:"";position:absolute;inset:-35%;border-radius:50%;opacity:.5;
+  background:
+    radial-gradient(ellipse 34% 20% at 30% 38%,rgba(255,255,255,.20),rgba(255,255,255,0) 70%),
+    radial-gradient(ellipse 26% 40% at 68% 62%,rgba(139,123,255,.22),rgba(139,123,255,0) 70%),
+    radial-gradient(ellipse 40% 22% at 52% 80%,rgba(55,230,255,.14),rgba(55,230,255,0) 70%),
+    conic-gradient(from 0deg,transparent 0 18%,rgba(255,255,255,.10) 26%,transparent 40%,transparent 58%,rgba(255,255,255,.08) 70%,transparent 84%);
+  animation:sphereSpin 14s linear infinite}
+.orb.busy .orb-body::before{animation-duration:3.2s;opacity:.85}
+@keyframes sphereSpin{to{transform:rotate(360deg)}}
+.orb-gloss{left:16%;top:7%;width:40%;height:20%}
+.pring{inset:-6.5%;width:113%;height:113%;rotate:-90deg}
+
+/* ── download confirmation popup ── */
+.pop.confirm{width:min(420px,calc(100vw - 32px));text-align:left}
+.cf-thumb{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;
+  background:#151517 center/cover no-repeat;border:1px solid var(--line);margin-bottom:14px}
+.cf-plat{position:absolute;left:10px;top:10px;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:650;
+  background:rgba(0,0,0,.62);color:#fff;backdrop-filter:blur(6px)}
+.cf-dur{position:absolute;right:10px;bottom:10px;padding:3px 8px;border-radius:8px;font-size:11px;font-weight:650;
+  background:rgba(0,0,0,.62);color:#fff;font-variant-numeric:tabular-nums}
+.cf-dur:empty{display:none}
+.pop.confirm h3{margin:0 0 4px;font-size:16px;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.cf-by{margin:0 0 14px;font-size:13px;color:var(--mut)}
+.pop.confirm .seg{display:flex;gap:6px;padding:5px;border-radius:14px;background:var(--glass-2);border:1px solid var(--line)}
+.pop.confirm .seg button{flex:1;padding:9px;border-radius:10px;font-weight:650;font-size:14px;color:var(--mut);transition:.2s}
+.pop.confirm .seg button.on{background:#fff;color:#000}
+.hd-sm{margin:14px 2px 8px;font-size:12px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--glass-2);
+  font-size:13px;font-weight:600;color:var(--mut);transition:.2s}
+.chip.on{background:#fff;color:#000;border-color:#fff}
+.pop.confirm .pop-actions{margin-top:18px}
