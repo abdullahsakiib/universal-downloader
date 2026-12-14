@@ -118,6 +118,80 @@ function updateHint() {
   $('#hint').textContent = active ? t('hint_busy') : t(matchMedia('(pointer:fine)').matches ? 'hint_pc' : 'hint');
 }
 
+
+/* ───────────────────────── real 3D sphere (WebGL) ───────────────────────── */
+(() => {
+  const cv = $('#sphereCanvas'); if (!cv) return;
+  const gl = cv.getContext('webgl', { alpha: true, antialias: true });
+  if (!gl) return;                       // CSS sphere remains as fallback
+  const vs = `attribute vec2 p; varying vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
+  const fs = `
+    precision highp float; varying vec2 v;
+    uniform float uT; uniform vec2 uTilt; uniform float uBoost;
+    float hash(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+    float noise(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
+      return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+                 mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z); }
+    float fbm(vec3 p){ float a=.5,s=0.; for(int i=0;i<5;i++){ s+=a*noise(p); p*=2.03; a*=.5; } return s; }
+    mat3 rotY(float a){ float c=cos(a),s=sin(a); return mat3(c,0.,-s, 0.,1.,0., s,0.,c); }
+    mat3 rotX(float a){ float c=cos(a),s=sin(a); return mat3(1.,0.,0., 0.,c,s, 0.,-s,c); }
+    void main(){
+      vec2 uv = v; float r2 = dot(uv,uv);
+      if (r2 > 1.) discard;
+      vec3 n = vec3(uv, sqrt(1.-r2));                       // sphere normal
+      vec3 sp = rotX(uTilt.x) * rotY(uT + uTilt.y) * n;     // rotating surface point
+      float neb = fbm(sp*2.6 + vec3(0.,0.,uT*.05));
+      float neb2 = fbm(sp*5.5 - vec3(uT*.03));
+      vec3 base = mix(vec3(.012,.012,.016), vec3(.10,.10,.12), neb);
+      base += vec3(.35,.28,.85) * pow(neb,3.) * .55;        // violet nebula
+      base += vec3(.10,.55,.75) * pow(neb2,4.) * .45;       // cyan nebula
+      base += vec3(1.) * smoothstep(.86,.98,neb2) * .35;    // bright veins
+      vec3 L = normalize(vec3(-.55,.65,.75));
+      float diff = clamp(dot(n,L),0.,1.);
+      vec3 col = base * (.18 + 1.15*diff);
+      vec3 H = normalize(L + vec3(0.,0.,1.));
+      col += vec3(1.) * pow(clamp(dot(n,H),0.,1.),90.) * .9;          // specular hotspot
+      col += vec3(.75,.8,1.) * pow(clamp(dot(n,H),0.,1.),14.) * .14;  // soft sheen
+      float fres = pow(1.-n.z, 2.6);
+      col += vec3(.55,.6,.95) * fres * (.35 + .25*uBoost);            // rim light
+      col *= .55 + .45*smoothstep(1.,.55,r2);                          // limb darkening
+      float alpha = smoothstep(1.,.985,sqrt(r2));
+      gl_FragColor = vec4(col, alpha);
+    }`;
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs));
+  gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return;
+  gl.useProgram(prog);
+  const buf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, 1,1]), gl.STATIC_DRAW);
+  const loc = gl.getAttribLocation(prog, 'p');
+  gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const uT = gl.getUniformLocation(prog, 'uT'), uTilt = gl.getUniformLocation(prog, 'uTilt'),
+        uBoost = gl.getUniformLocation(prog, 'uBoost');
+  document.body.classList.add('gl-sphere');
+  let ang = 0, last = performance.now(), boostCur = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function frame(now) {
+    requestAnimationFrame(frame);
+    const dt = Math.min((now - last) / 1000, .05); last = now;
+    if (document.hidden) return;
+    const size = Math.round(cv.clientWidth * Math.min(devicePixelRatio || 1, 2));
+    if (size && cv.width !== size) { cv.width = cv.height = size; gl.viewport(0, 0, size, size); }
+    boostCur += ((space.boost ? 1 : 0) - boostCur) * Math.min(dt * 3, 1);
+    if (!reduce) ang += dt * (.22 + boostCur * .9);         // sphere keeps rotating; faster while downloading
+    gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.uniform1f(uT, ang);
+    gl.uniform2f(uTilt, tiltX * .012, tiltY * .02);
+    gl.uniform1f(uBoost, boostCur);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  }
+  requestAnimationFrame(frame);
+})();
+
 /* ───────────────────────── 3D starfield / accretion disc ───────────────────────── */
 const space = { boost: 0, cur: 1 };
 (() => {
