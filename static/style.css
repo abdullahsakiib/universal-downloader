@@ -294,3 +294,19 @@ body.has-dl .platforms{display:none}
 @keyframes dip{0%{translate:0 0;scale:1}30%{translate:0 calc(var(--orb)*.12);scale:.93}65%{translate:0 calc(var(--orb)*-.05);scale:1.03}100%{translate:0 0;scale:1}}
 .floor{animation-duration:4.8s}
 @media(prefers-reduced-motion:reduce){.orb-wrap{animation:float 4.8s ease-in-out infinite!important;animation-iteration-count:infinite!important}}
+
+/* ── square 3D orb ── */
+.orb,.orb-body,.orb-rim,.orb-rim::before,.core{border-radius:27%}
+.orb{transform-style:preserve-3d}
+.orb::before,.orb::after{content:"";position:absolute;inset:0;border-radius:27%;pointer-events:none}
+.orb::before{transform:translateZ(-26px);background:linear-gradient(145deg,#2a2a2e,#0c0c0e 70%);
+  box-shadow:0 34px 60px rgba(0,0,0,.75),0 0 70px rgba(255,255,255,.06)}
+.orb::after{transform:translateZ(-13px);background:linear-gradient(145deg,rgba(255,255,255,.14),rgba(255,255,255,0) 45%,rgba(0,0,0,.5));
+  box-shadow:inset 0 0 0 1px rgba(255,255,255,.12)}
+.orb-body{transform:translateZ(0);
+  box-shadow:inset 0 2px 3px rgba(255,255,255,.28),inset 0 -14px 26px rgba(0,0,0,.85),
+    inset 12px 0 26px rgba(0,0,0,.45),inset -12px 0 26px rgba(255,255,255,.07),inset 0 0 40px rgba(0,0,0,.9)}
+.orb-gloss{left:10%;top:5%;width:52%;height:26%;border-radius:40%}
+.pring{inset:-5.5%;width:111%;height:111%;rotate:0deg}
+.pring rect{fill:none;stroke-width:1.1}
+.pop-orb{border-radius:27%}
