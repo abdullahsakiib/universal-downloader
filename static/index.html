@@ -58,6 +58,15 @@
 
     <p class="hint" id="hint" data-i18n="hint">Tap the orb to paste your copied link</p>
 
+    <div class="proc" id="procPanel" hidden>
+      <div class="proc-head"><span class="proc-stage" id="procStage">Downloading</span><span class="proc-pct" id="procPct">0%</span></div>
+      <div class="proc-bar"><i id="procBar"></i></div>
+      <div class="proc-meta"><span id="procSpeed"></span><span id="procEta"></span></div>
+      <div class="proc-steps">
+        <span data-step="fetch">Fetching</span><i></i><span data-step="download">Downloading</span><i></i><span data-step="process">Processing</span><i></i><span data-step="done">Done</span>
+      </div>
+    </div>
+
     <div class="platforms" aria-label="Supported sites">
       <span>YouTube</span><span>Instagram</span><span>TikTok</span><span>Facebook</span><span>X</span>
       <span>Reddit</span><span>Vimeo</span><span>Pinterest</span><span>Twitch</span><span>SoundCloud</span><span>+1000</span>
@@ -86,17 +95,22 @@
 <div class="pop-wrap" id="confirmPop" hidden>
   <div class="scrim" data-close-confirm></div>
   <div class="pop confirm" role="dialog" aria-modal="true" aria-labelledby="cfTitle">
-    <div class="cf-thumb" id="cfThumb"><span class="cf-plat" id="cfPlat"></span><span class="cf-dur" id="cfDur"></span></div>
-    <h3 id="cfTitle">Video</h3>
-    <p class="cf-by" id="cfBy"></p>
-    <div class="seg" id="cfKind">
-      <button data-k="video" class="on">Video</button><button data-k="audio">Audio</button>
+    <div class="cf-left">
+      <div class="cf-preview" id="cfPreview"></div>
+      <div class="cf-meta-line"><span class="cf-plat2" id="cfPlat"></span><span class="cf-dur2" id="cfDur"></span></div>
     </div>
-    <p class="hd-sm" id="cfQLabel">Quality</p>
-    <div class="chips" id="cfChips"></div>
-    <div class="pop-actions">
-      <button class="btn ghost" data-close-confirm>Cancel</button>
-      <button class="btn primary" id="cfGo">Download</button>
+    <div class="cf-right">
+      <h3 id="cfTitle">Video</h3>
+      <p class="cf-by" id="cfBy"></p>
+      <div class="seg" id="cfKind">
+        <button data-k="video" class="on">Video</button><button data-k="audio">Audio</button>
+      </div>
+      <p class="hd-sm" id="cfQLabel">Quality</p>
+      <div class="chips" id="cfChips"></div>
+      <div class="pop-actions">
+        <button class="btn ghost" data-close-confirm>Cancel</button>
+        <button class="btn primary" id="cfGo">Download</button>
+      </div>
     </div>
   </div>
 </div>
