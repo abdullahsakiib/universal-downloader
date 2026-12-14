@@ -55,8 +55,8 @@ body.has-dl{--orb:clamp(150px,34vmin,250px)}
   transform-style:preserve-3d}
 .orb-wrap{position:relative;width:var(--orb);height:var(--orb);transform-style:preserve-3d;
   transform:rotateX(var(--rx,0deg)) rotateY(var(--ry,0deg));transition:transform .18s ease-out, width .5s var(--ease),height .5s var(--ease);
-  animation:float 7s ease-in-out infinite}
-@keyframes float{0%,100%{translate:0 -4px}50%{translate:0 8px}}
+  animation:float 4.8s ease-in-out infinite}
+@keyframes float{0%,100%{translate:0 0}25%{translate:7px -14px}50%{translate:0 -22px}75%{translate:-7px -10px}}
 
 .orb{position:absolute;inset:0;border-radius:50%;padding:0;transition:transform .25s var(--ease);outline:none}
 .orb:active,.orb.press{transform:scale(.955)}
@@ -288,3 +288,9 @@ body.has-dl .platforms{display:none}
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
   .blob.b1{opacity:.6}
 }
+
+/* tap response: dip down, then rise back (floating continues on the wrapper) */
+.orb.dip{animation:dip .75s var(--ease)}
+@keyframes dip{0%{translate:0 0;scale:1}30%{translate:0 calc(var(--orb)*.12);scale:.93}65%{translate:0 calc(var(--orb)*-.05);scale:1.03}100%{translate:0 0;scale:1}}
+.floor{animation-duration:4.8s}
+@media(prefers-reduced-motion:reduce){.orb-wrap{animation:float 4.8s ease-in-out infinite!important;animation-iteration-count:infinite!important}}
