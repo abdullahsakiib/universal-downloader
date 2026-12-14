@@ -368,3 +368,31 @@ body.gl-sphere .orb-body::before,body.gl-sphere .orb-body::after{display:none}
   :root{--orb:min(38vh,220px)}
   .stage{min-height:0}
 }
+
+/* ── wide horizontal confirmation + processing panel ── */
+.pop.confirm{width:min(780px,calc(100vw - 28px));display:grid;grid-template-columns:1.15fr 1fr;gap:20px;padding:20px}
+.cf-left{display:flex;flex-direction:column;gap:10px;min-width:0}
+.cf-preview{position:relative;width:100%;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#101013;border:1px solid var(--line)}
+.cf-preview iframe,.cf-preview video,.cf-preview img{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover;display:block}
+.cf-noprev{position:absolute;inset:0;display:grid;place-items:center;color:var(--mut);font-size:13px}
+.cf-meta-line{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut)}
+.cf-plat2{font-weight:650;color:#d9d9de}
+.cf-right{display:flex;flex-direction:column;min-width:0}
+.cf-right .pop-actions{margin-top:auto;padding-top:18px}
+@media(max-width:640px){
+  .pop.confirm{grid-template-columns:1fr;gap:14px;padding:16px;max-height:92svh;overflow-y:auto}
+}
+.proc{width:min(440px,94vw);padding:14px 16px;border-radius:18px;background:var(--glass);border:1px solid var(--line);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);animation:pop .45s var(--ease)}
+.proc-head{display:flex;justify-content:space-between;align-items:baseline}
+.proc-stage{font-size:13.5px;font-weight:650}
+.proc-pct{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.proc-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.09);overflow:hidden;margin:10px 0 8px}
+.proc-bar i{display:block;height:100%;border-radius:99px;transform-origin:left;transform:scaleX(0);
+  background:linear-gradient(90deg,var(--acc),var(--acc2));transition:transform .5s var(--ease)}
+.proc-meta{display:flex;justify-content:space-between;font-size:12.5px;color:var(--mut);font-variant-numeric:tabular-nums;min-height:1.2em}
+.proc-steps{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:11px;color:#5c5c64}
+.proc-steps i{flex:1;height:1px;background:rgba(255,255,255,.12)}
+.proc-steps span{white-space:nowrap;transition:.3s}
+.proc-steps span.on{color:#fff;font-weight:700}
+.proc-steps span.done{color:var(--ok)}
