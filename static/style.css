@@ -396,3 +396,13 @@ body.gl-sphere .orb-body::before,body.gl-sphere .orb-body::after{display:none}
 .proc-steps span{white-space:nowrap;transition:.3s}
 .proc-steps span.on{color:#fff;font-weight:700}
 .proc-steps span.done{color:var(--ok)}
+
+/* ── fully black theme match ── */
+body{background:radial-gradient(120% 80% at 50% 38%,#070708 0,#000 62%);background-attachment:fixed}
+.pop.confirm{background:linear-gradient(180deg,#0d0d0f,#050506);border:1px solid rgba(255,255,255,.16)}
+.cf-preview{background:#000}
+.proc{background:rgba(8,8,10,.82);border:1px solid rgba(255,255,255,.14)}
+.proc-bar i{background:linear-gradient(90deg,#8a8a92,#fff)}
+.proc-steps span.done{color:#fff}
+body.gl-sphere .orb-body{box-shadow:0 42px 70px rgba(0,0,0,.85),0 0 90px rgba(255,255,255,.08)}
+.chip.on,.pop.confirm .seg button.on{background:#fff;color:#000}
