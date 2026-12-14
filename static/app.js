@@ -110,8 +110,35 @@ function refreshOrb() {
   pringFg.style.strokeDashoffset = 100 - p;
   orbLabel.textContent = active.length ? Math.round(p) + '%' : '';
   orbLabel.style.opacity = active.length ? 1 : 0;
+  updateProc(active, p);
   document.body.classList.toggle('has-dl', jobs.size > 0);
   updateHint();
+}
+function updateProc(active, p) {
+  const panel = $('#procPanel'); if (!panel) return;
+  const job = active[0];
+  if (!job && !analyzing) { panel.hidden = true; return; }
+  panel.hidden = false;
+  const s = job?.snap;
+  const procOnly = s && s.items.some(i => i.st === 'processing') && !s.items.some(i => i.st === 'downloading');
+  let stage = 'fetch', label = t('fetching');
+  if (job && s) {
+    if (s.status === 'done') { stage = 'done'; label = t('st_done'); }
+    else if (procOnly) { stage = 'process'; label = t('st_processing') + '…'; }
+    else if (s.status === 'running') { stage = 'download'; label = t('st_downloading') + '…'; }
+    else { stage = 'fetch'; label = t('st_queued') + '…'; }
+  }
+  $('#procStage').textContent = label;
+  const pct = job ? Math.round(p) : 0;
+  $('#procPct').textContent = pct + '%';
+  $('#procBar').style.transform = `scaleX(${pct / 100})`;
+  $('#procSpeed').textContent = s?.sp ? fmtBytes(s.sp) + '/s' : '';
+  $('#procEta').textContent = s?.eta != null && s.status === 'running' ? fmtTime(s.eta) + ' ' + t('left') : '';
+  const order = ['fetch', 'download', 'process', 'done'];
+  $$('#procPanel .proc-steps span').forEach(el => {
+    const i = order.indexOf(el.dataset.step), cur = order.indexOf(stage);
+    el.className = i < cur ? 'done' : i === cur ? 'on' : '';
+  });
 }
 function updateHint() {
   const active = [...jobs.values()].some(j => !j.final);
@@ -297,13 +324,16 @@ addEventListener('paste', e => {
 let starting = false, analyzing = false;
 let pending = null;   // {info, kind, quality}
 const confirmPop = $('#confirmPop');
-const closeConfirm = () => { confirmPop.hidden = true; pending = null; };
+const closeConfirm = () => { confirmPop.hidden = true; pending = null; $('#cfPreview').innerHTML = ''; };
 confirmPop.addEventListener('click', e => { if (e.target.closest('[data-close-confirm]')) closeConfirm(); });
 
 function showConfirm(info) {
   pending = { info, kind: 'video', quality: 'best' };
-  const th = $('#cfThumb');
-  th.style.backgroundImage = info.thumbnail ? `url('${info.thumbnail}')` : '';
+  const pv = $('#cfPreview');
+  const yt = (info.url.match(/(?:youtube\.com\/(?:watch\?v=|shorts\/|live\/)|youtu\.be\/)([\w-]{6,})/) || [])[1];
+  if (yt) pv.innerHTML = `<iframe src="https://www.youtube-nocookie.com/embed/${yt}?rel=0" title="Video preview" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`;
+  else if (/\.(mp4|webm|mov)(\?|$)/i.test(info.url)) pv.innerHTML = `<video src="${esc(info.url)}" controls playsinline preload="metadata" ${info.thumbnail ? `poster="${esc(info.thumbnail)}"` : ''}></video>`;
+  else pv.innerHTML = info.thumbnail ? `<img src="${esc(info.thumbnail)}" alt="Video preview">` : '<div class="cf-noprev">No preview</div>';
   $('#cfPlat').textContent = platName(info.platform) || hostOf(info.url);
   $('#cfDur').textContent = info.duration ? fmtTime(info.duration) : '';
   $('#cfTitle').textContent = info.title || 'Video';
