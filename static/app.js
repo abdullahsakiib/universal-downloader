@@ -75,13 +75,12 @@ const I18N = {
     fetching: 'আনা হচ্ছে…', ios_share: 'শেয়ার শিটে “Save Video” বেছে নিন', cancel: 'বাতিল', remove: 'সরান',
   },
 };
-let lang = store.get('ud_lang', (navigator.language || '').startsWith('bn') ? 'bn' : 'en');
+let lang = 'en';
 const t = (k, v) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (_, x) => v?.[x] ?? '');
 function applyLang() {
   document.documentElement.lang = lang;
   $$('[data-i18n]').forEach(el => { const s = t(el.dataset.i18n); el.dataset.i18n.startsWith('ios') ? (el.innerHTML = s) : (el.textContent = s); });
   $$('[data-i18n-ph]').forEach(el => el.placeholder = t(el.dataset.i18nPh));
-  $('#langBtn').textContent = lang === 'bn' ? 'EN' : 'বাং';
   updateHint(); renderHistory(); $$('.card').forEach(c => c._job && updateCard(c._job));
 }
 
@@ -99,7 +98,6 @@ let tiltX = 0, tiltY = 0;
 function setTilt(rx, ry) { tiltX = clamp(rx, -16, 16); tiltY = clamp(ry, -20, 20); orbWrap.style.setProperty('--rx', tiltX + 'deg'); orbWrap.style.setProperty('--ry', tiltY + 'deg'); }
 addEventListener('pointermove', e => { if (e.pointerType === 'mouse') setTilt(-(e.clientY / innerHeight - .5) * 22, (e.clientX / innerWidth - .5) * 30); }, { passive: true });
 addEventListener('deviceorientation', e => { if (e.gamma != null) setTilt(-((e.beta || 0) - 50) * .35, (e.gamma || 0) * .45); }, { passive: true });
-let analyzing = false;
 function refreshOrb() {
   const active = [...jobs.values()].filter(j => !j.final);
   const busy = analyzing || active.length > 0;
@@ -176,77 +174,7 @@ const space = { boost: 0, cur: 1 };
   requestAnimationFrame(frame);
 })();
 
-/* ───────────────────────── clipboard ───────────────────────── */
-async function readClip() {
-  try { return urlIn(await navigator.clipboard.readText()); } catch { return null; }
-}
-let lastClip = '', lastAnalyzed = '';
-orb.addEventListener('click', async () => {
-  orb.classList.add('press'); setTimeout(() => orb.classList.remove('press'), 180);
-  try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
-  hideChip();
-  const u = await readClip();
-  if (u) analyze(u);
-  else { toast(t('paste_empty')); $('#urlInput').focus(); }
-});
-$('#manual').addEventListener('submit', e => {
-  e.preventDefault();
-  const u = urlIn($('#urlInput').value.trim()); if (!u) { toast(t('paste_empty'), 'err'); return; }
-  $('#urlInput').value = ''; $('#urlInput').blur(); analyze(u);
-});
-$('#urlInput').addEventListener('paste', () => setTimeout(() => {
-  const u = urlIn($('#urlInput').value); if (u) { $('#urlInput').value = ''; $('#urlInput').blur(); analyze(u); }
-}, 30));
-const chip = $('#clipChip'); let chipTimer;
-function hideChip() { chip.hidden = true; clearTimeout(chipTimer); }
-async function sniffClipboard() {
-  try {
-    if (!navigator.permissions) return;
-    const st = await navigator.permissions.query({ name: 'clipboard-read' });
-    if (st.state !== 'granted' || !document.hasFocus()) return;
-    const u = await readClip();
-    if (u && u !== lastClip && u !== lastAnalyzed) {
-      lastClip = u; chip.textContent = '🔗 ' + hostOf(u) + ' · ' + t('clip'); chip.hidden = false; chip._url = u;
-      clearTimeout(chipTimer); chipTimer = setTimeout(hideChip, 20000);
-    }
-  } catch {}
-}
-chip.addEventListener('click', () => { hideChip(); analyze(chip._url); });
-addEventListener('focus', sniffClipboard);
-
-/* ───────────────────────── analyze + popup ───────────────────────── */
-const sheetWrap = $('#sheetWrap'), sheet = $('#sheet'), sheetBody = $('#sheetBody');
-let S = null, reqId = 0, abortCtl = null;
-
-async function analyze(url, { playlist = false } = {}) {
-  lastAnalyzed = url;
-  const id = ++reqId; abortCtl?.abort(); abortCtl = new AbortController();
-  S = null; openSheet(); sheetBody.innerHTML = '<div class="skeleton"></div><div class="skeleton" style="height:22px;margin-top:14px;width:70%"></div><div class="skeleton" style="height:48px;margin-top:14px"></div>';
-  analyzing = true; refreshOrb();
-  try {
-    const r = await fetch('/api/info?url=' + encodeURIComponent(url) + (playlist ? '&playlist=1' : ''), { signal: abortCtl.signal });
-    const j = await r.json().catch(() => ({}));
-    if (id !== reqId) return;
-    if (!r.ok) throw new Error(j.detail || 'Failed (' + r.status + ')');
-    S = { info: j, kind: 'video', quality: 'best', afmt: 'mp3', sel: new Set((j.entries || []).map(e => e.index)) };
-    renderSheet();
-  } catch (e) {
-    if (e.name === 'AbortError' || id !== reqId) return;
-    closeSheet(true);
-    toast(navigator.onLine ? e.message : t('offline'), 'err', 5200);
-  } finally { if (id === reqId) { analyzing = false; refreshOrb(); } }
-}
-
-function openSheet() { sheetWrap.hidden = false; sheet.classList.remove('out'); document.body.style.overflow = 'hidden'; }
-function closeSheet(instant) {
-  abortCtl?.abort(); reqId++; analyzing = false; refreshOrb();
-  if (sheetWrap.hidden) return;
-  const done = () => { sheetWrap.hidden = true; document.body.style.overflow = ''; sheetBody.innerHTML = ''; };
-  if (instant) return done();
-  sheet.classList.add('out'); setTimeout(done, 260);
-}
-sheetWrap.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); });
-
+/* ───────────────────────── paste popup (Paste / Cancel only) ───────────────────────── */
 const ICON = {
   dl: '<svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 20h14"/></svg>',
   check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
@@ -257,79 +185,47 @@ const ICON = {
   list: '<svg viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/></svg>',
   zip: '<svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM10 3v4h2M10 11h2M10 15h2"/></svg>',
 };
-
-function renderSheet() {
-  const { info, kind, quality, afmt, sel } = S;
-  const pl = info.type === 'playlist';
-  const heights = pl ? [1080, 720, 480, 360] : (info.heights || []).filter(h => [2160, 1440, 1080, 720, 480, 360, 240, 144].includes(h) || true).slice(0, 7);
-  const qChips = [`<button class="chip ${quality === 'best' ? 'on' : ''}" data-q="best">${t('best')}</button>`]
-    .concat(heights.map(h => `<button class="chip ${quality == h ? 'on' : ''}" data-q="${h}">${h}p</button>`)).join('');
-  const aChips = ['mp3', 'm4a'].map(f => `<button class="chip ${afmt === f ? 'on' : ''}" data-af="${f}">${f.toUpperCase()}</button>`).join('');
-  const thumb = info.thumbnail ? `style="background-image:url('${esc(info.thumbnail)}')"` : '';
-  const dur = !pl && info.duration ? `<span class="sh-dur">${fmtTime(info.duration)}</span>` : '';
-  const by = pl ? `${t('videos_n', { n: info.count })}${info.uploader ? ' · ' + esc(info.uploader) : ''}` : esc(info.uploader || hostOf(info.url));
-  const n = sel.size;
-  const rows = pl ? info.entries.map(e => `
-    <div class="pl-item ${sel.has(e.index) ? 'on' : ''}" data-i="${e.index}">
-      <span class="cb">${ICON.check}</span><span class="n">${e.index}</span>
-      <div class="th" ${e.thumbnail ? `style="background-image:url('${esc(e.thumbnail)}')"` : ''}></div>
-      <span class="t">${esc(e.title)}</span>
-    </div>`).join('') : '';
-  sheetBody.innerHTML = `
-    <div class="sh-thumb" id="shThumb" ${thumb}>
-      <span class="sh-plat">${esc(platName(info.platform) || hostOf(info.url))}</span>${dur}
-    </div>
-    <h3 class="sh-title" id="shTitle">${esc(info.title)}</h3>
-    <p class="sh-by">${by}</p>
-    ${!pl && info.playlist_url ? `<div class="pl-note"><span>${t('pl_part')}</span><button data-loadpl>${t('load_pl')}</button></div>` : ''}
-    <div class="seg"><button data-k="video" class="${kind === 'video' ? 'on' : ''}">${t('video')}</button><button data-k="audio" class="${kind === 'audio' ? 'on' : ''}">${t('audio')}</button></div>
-    <p class="hd-sm">${kind === 'video' ? t('quality') : t('format')}</p>
-    <div class="chips">${kind === 'video' ? qChips : aChips}</div>
-    ${pl ? `<div class="pl-top"><span id="selN">${t('sel_n', { n, m: info.count })}</span><span><button class="link-btn" data-all>${t('sel_all')}</button><button class="link-btn" data-none>${t('sel_none')}</button></span></div><div class="pl-list">${rows}</div>` : ''}
-    <button class="btn primary block" id="goBtn" ${pl && !n ? 'disabled style="opacity:.4"' : ''}>${ICON.dl}<span>${pl ? t('download_n', { n }) : t('download')}</span></button>`;
-  const th = $('#shThumb');
-  th.addEventListener('pointermove', e => { const b = th.getBoundingClientRect(); th.style.transform = `perspective(700px) rotateX(${-((e.clientY - b.top) / b.height - .5) * 14}deg) rotateY(${((e.clientX - b.left) / b.width - .5) * 18}deg) scale(1.02)`; });
-  th.addEventListener('pointerleave', () => th.style.transform = '');
+async function readClip() {
+  try { return urlIn(await navigator.clipboard.readText()); } catch { return null; }
 }
-sheetBody.addEventListener('click', e => {
-  if (!S) return;
-  const q = e.target.closest('[data-q]'), k = e.target.closest('[data-k]'), af = e.target.closest('[data-af]'), it = e.target.closest('.pl-item');
-  if (q) { S.quality = q.dataset.q; renderSheet(); }
-  else if (k) { S.kind = k.dataset.k; renderSheet(); }
-  else if (af) { S.afmt = af.dataset.af; renderSheet(); }
-  else if (e.target.closest('[data-all]')) { S.sel = new Set(S.info.entries.map(x => x.index)); renderSheetKeepScroll(); }
-  else if (e.target.closest('[data-none]')) { S.sel.clear(); renderSheetKeepScroll(); }
-  else if (it) {
-    const i = +it.dataset.i; S.sel.has(i) ? S.sel.delete(i) : S.sel.add(i); it.classList.toggle('on');
-    $('#selN').textContent = t('sel_n', { n: S.sel.size, m: S.info.count });
-    $('#goBtn span').textContent = t('download_n', { n: S.sel.size });
-    $('#goBtn').disabled = !S.sel.size; $('#goBtn').style.opacity = S.sel.size ? '' : '.4';
-  }
-  else if (e.target.closest('[data-loadpl]')) { analyze(S.info.playlist_url, { playlist: true }); }
-  else if (e.target.closest('#goBtn')) startDownload();
+const pastePop = $('#pastePop');
+const openPaste = () => { pastePop.hidden = false; };
+const closePaste = () => { pastePop.hidden = true; };
+pastePop.addEventListener('click', e => { if (e.target.closest('[data-close-paste]')) closePaste(); });
+orb.addEventListener('click', () => {
+  orb.classList.remove('dip'); void orb.offsetWidth; orb.classList.add('dip');          // dips down, then rises back
+  try { if (typeof DeviceOrientationEvent?.requestPermission === 'function') DeviceOrientationEvent.requestPermission().catch(() => {}); } catch {}
+  openPaste();
 });
-function renderSheetKeepScroll() { const y = $('.pl-list')?.scrollTop || 0, sy = sheet.scrollTop; renderSheet(); if ($('.pl-list')) $('.pl-list').scrollTop = y; sheet.scrollTop = sy; }
+orb.addEventListener('animationend', e => { if (e.animationName === 'dip') orb.classList.remove('dip'); });
+$('#pasteGo').addEventListener('click', async () => {
+  const u = await readClip();            // must run inside this click (user gesture)
+  closePaste();
+  if (!u) { toast('No link found in clipboard. Copy a video link first.', 'err', 4500); return; }
+  startFromUrl(u);
+});
 
-/* ───────────────────────── start download ───────────────────────── */
-async function startDownload() {
-  const { info, kind, quality, afmt, sel } = S;
-  const pl = info.type === 'playlist';
-  const body = { url: info.url, kind, quality: kind === 'audio' ? 'best' : quality, audio_fmt: afmt, playlist: pl, title: info.title };
-  if (pl) body.items = info.entries.filter(e => sel.has(e.index)).map(e => ({ index: e.index, title: e.title, url: e.url }));
-  const btn = $('#goBtn'); btn.disabled = true; btn.style.opacity = '.6';
+let starting = false, analyzing = false;
+async function startFromUrl(url) {
+  if (starting) return;
+  starting = true; analyzing = true; refreshOrb();
   try {
-    const r = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.detail || 'Failed (' + r.status + ')');
-    const meta = {
-      id: j.job, url: info.url, title: info.title, thumb: info.thumbnail, platform: platName(info.platform) || hostOf(info.url),
-      kind, quality: kind === 'audio' ? afmt.toUpperCase() : (quality === 'best' ? t('best') : quality + 'p'), playlist: pl,
-      total: j.total, ts: Date.now(), titles: pl ? body.items.map(x => x.title) : [info.title],
-    };
-    closeSheet(); addJob(meta); toast(t('started')); askNotify();
+    const r = await fetch('/api/info?url=' + encodeURIComponent(url));
+    const info = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(info.detail || 'Failed (' + r.status + ')');
+    if (info.type === 'playlist') throw new Error('Playlist download is coming soon. Paste a single video link.');
+    const r2 = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: info.url, kind: 'video', quality: 'best', audio_fmt: 'mp3', playlist: false, title: info.title }) });
+    const j = await r2.json().catch(() => ({}));
+    if (!r2.ok) throw new Error(j.detail || 'Failed (' + r2.status + ')');
+    addJob({ id: j.job, url: info.url, title: info.title, thumb: info.thumbnail, platform: platName(info.platform) || hostOf(info.url),
+      kind: 'video', quality: 'Best', playlist: false, total: 1, ts: Date.now(), titles: [info.title] });
+    toast(t('started')); askNotify();
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  } catch (e) { toast(e.message, 'err', 5000); btn.disabled = false; btn.style.opacity = ''; }
+  } catch (e) { toast(navigator.onLine ? e.message : t('offline'), 'err', 5200); }
+  finally { starting = false; analyzing = false; refreshOrb(); }
 }
+const analyze = startFromUrl;   // history "download again" + share-target reuse the same flow
 
 /* ───────────────────────── jobs / cards ───────────────────────── */
 const jobs = new Map();
@@ -421,7 +317,7 @@ function cardClick(job, e) {
   else if (a === 'zip') { const l = document.createElement('a'); l.href = '/api/zip/' + job.id; l.download = ''; document.body.appendChild(l); l.click(); l.remove(); }
   else if (a === 'each') saveEach(job);
   else if (a === 'list') $('.items', job.el).classList.toggle('open');
-  else if (a === 'redo') { analyze(job.meta.url, { playlist: job.meta.playlist }); }
+  else if (a === 'redo') { startFromUrl(job.meta.url); }
 }
 
 /* connection: SSE with polling fallback + resume after minimize */
@@ -524,7 +420,7 @@ function renderHistory() {
 $('#histList').addEventListener('click', async e => {
   const b = e.target.closest('[data-h]'); if (!b) return;
   const id = b.closest('.h-item').dataset.id, h = history.find(x => x.id === id); if (!h) return;
-  if (b.dataset.h === 'redo') { closeDrawer(); analyze(h.url, { playlist: h.playlist }); }
+  if (b.dataset.h === 'redo') { closeDrawer(); startFromUrl(h.url); }
   else if (b.dataset.h === 'copy') { try { await navigator.clipboard.writeText(h.url); toast(t('copied')); } catch {} }
   else { history = history.filter(x => x.id !== id); store.set('ud_history', history); renderHistory(); }
 });
@@ -534,8 +430,7 @@ const openDrawer = () => { renderHistory(); drawerWrap.hidden = false; drawer.cl
 function closeDrawer() { if (drawerWrap.hidden) return; drawer.classList.add('out'); setTimeout(() => { drawerWrap.hidden = true; document.body.style.overflow = ''; }, 230); }
 $('#histBtn').addEventListener('click', openDrawer);
 drawerWrap.addEventListener('click', e => { if (e.target.closest('[data-close-drawer]')) closeDrawer(); });
-$('#langBtn').addEventListener('click', () => { lang = lang === 'bn' ? 'en' : 'bn'; store.set('ud_lang', lang); applyLang(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); closeDrawer(); closePop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closePaste(); closeDrawer(); closePop(); } });
 
 /* ───────────────────────── PWA install ───────────────────────── */
 let deferred = null;
