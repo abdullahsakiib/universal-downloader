@@ -1,5 +1,5 @@
 /* Universal Downloader service worker: instant shell, offline fallback, notifications */
-const VER = 'ud-v4';
+const VER = 'ud-v5';
 const SHELL = ['/', '/style.css', '/app.js', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {
