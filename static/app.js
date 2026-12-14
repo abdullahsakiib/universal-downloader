@@ -33,6 +33,7 @@ const I18N = {
   en: {
     brand: 'Universal Downloader',
     hint: 'Tap the orb to paste your copied link',
+    hint_pc: 'Press Ctrl+V to paste your link — download starts instantly',
     hint_busy: 'Downloading… you can minimize the app',
     ph: '…or paste a link here',
     history: 'History', clear: 'Clear all', empty_hist: 'Nothing here yet',
@@ -55,6 +56,7 @@ const I18N = {
   bn: {
     brand: 'ইউনিভার্সাল ডাউনলোডার',
     hint: 'কপি করা লিংক পেস্ট করতে অরবে ট্যাপ করুন',
+    hint_pc: 'Ctrl+V চাপুন — ডাউনলোড সাথে সাথে শুরু হবে',
     hint_busy: 'ডাউনলোড চলছে… অ্যাপ মিনিমাইজ করলেও চলবে',
     ph: '…অথবা এখানে লিংক পেস্ট করুন',
     history: 'হিস্টোরি', clear: 'সব মুছুন', empty_hist: 'এখনো কিছু নেই',
@@ -113,7 +115,7 @@ function refreshOrb() {
 }
 function updateHint() {
   const active = [...jobs.values()].some(j => !j.final);
-  $('#hint').textContent = active ? t('hint_busy') : t('hint');
+  $('#hint').textContent = active ? t('hint_busy') : t(matchMedia('(pointer:fine)').matches ? 'hint_pc' : 'hint');
 }
 
 /* ───────────────────────── 3D starfield / accretion disc ───────────────────────── */
@@ -135,7 +137,7 @@ const space = { boost: 0, cur: 1 };
     s: .5 + Math.random() * 1.3, tint: Math.random() < .16 ? (Math.random() < .5 ? '139,123,255' : '55,230,255') : '255,255,255',
   }));
   P.forEach(p => p.w = .55 / Math.pow(p.r, 1.5));
-  const far = Array.from({ length: 90 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.2 + .2, p: Math.random() * 6 }));
+  const far = Array.from({ length: innerWidth < 640 ? 170 : 260 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.7 + .3, p: Math.random() * 6, vx: (Math.random() - .5) * .012, vy: .004 + Math.random() * .014, tint: Math.random() < .18 ? (Math.random() < .5 ? '139,123,255' : '55,230,255') : '255,255,255' }));
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
@@ -144,8 +146,12 @@ const space = { boost: 0, cur: 1 };
     space.cur += (1 + space.boost - space.cur) * Math.min(dt * 2.5, 1);
     bx.clearRect(0, 0, W, H); fx.clearRect(0, 0, W, H);
     for (const s of far) {
-      const a = .25 + .25 * Math.sin(now / 900 + s.p);
-      bx.fillStyle = `rgba(255,255,255,${a})`; bx.fillRect(s.x * W, s.y * H, s.s, s.s);
+      if (!reduce) { s.x += s.vx * dt * space.cur; s.y += s.vy * dt * space.cur;
+        if (s.y > 1.02) { s.y = -.02; s.x = Math.random(); }
+        if (s.x > 1.02) s.x = -.02; else if (s.x < -.02) s.x = 1.02; }
+      const a = .3 + .35 * Math.sin(now / 900 + s.p);
+      bx.fillStyle = `rgba(${s.tint},${a})`;
+      bx.beginPath(); bx.arc(s.x * W, s.y * H, s.s, 0, 6.283); bx.fill();
     }
     const r = orb.getBoundingClientRect();
     if (r.bottom < 0 || r.top > H) return;
@@ -202,6 +208,15 @@ $('#pasteGo').addEventListener('click', async () => {
   const u = await readClip();            // must run inside this click (user gesture)
   closePaste();
   if (!u) { toast('No link found in clipboard. Copy a video link first.', 'err', 4500); return; }
+  startFromUrl(u);
+});
+
+addEventListener('paste', e => {
+  if (e.target.closest('input,textarea,[contenteditable]')) return;
+  const u = urlIn(e.clipboardData?.getData('text') || '');
+  if (!u) return;
+  e.preventDefault(); closePaste(); closePop();
+  orb.classList.remove('dip'); void orb.offsetWidth; orb.classList.add('dip');
   startFromUrl(u);
 });
 
