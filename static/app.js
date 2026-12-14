@@ -131,13 +131,13 @@ const space = { boost: 0, cur: 1 };
     bx.setTransform(dpr, 0, 0, dpr, 0, 0); fx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   addEventListener('resize', resize); resize();
-  const N = innerWidth < 640 ? 260 : 460;
+  const N = 0;
   const P = Array.from({ length: N }, () => ({
     a: Math.random() * 6.283, r: 1.18 + Math.pow(Math.random(), 1.7) * 1.9, y: (Math.random() - .5),
     s: .5 + Math.random() * 1.3, tint: Math.random() < .16 ? (Math.random() < .5 ? '139,123,255' : '55,230,255') : '255,255,255',
   }));
   P.forEach(p => p.w = .55 / Math.pow(p.r, 1.5));
-  const far = Array.from({ length: innerWidth < 640 ? 170 : 260 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.7 + .3, p: Math.random() * 6, vx: (Math.random() - .5) * .012, vy: .004 + Math.random() * .014, tint: Math.random() < .18 ? (Math.random() < .5 ? '139,123,255' : '55,230,255') : '255,255,255' }));
+  const far = Array.from({ length: innerWidth < 640 ? 240 : 380 }, () => ({ x: Math.random(), y: Math.random(), s: Math.random() * 1.7 + .3, p: Math.random() * 6, vx: (Math.random() - .5) * .012, vy: .004 + Math.random() * .014, tint: Math.random() < .18 ? (Math.random() < .5 ? '139,123,255' : '55,230,255') : '255,255,255' }));
   let last = performance.now();
   function frame(now) {
     requestAnimationFrame(frame);
@@ -221,6 +221,67 @@ addEventListener('paste', e => {
 });
 
 let starting = false, analyzing = false;
+let pending = null;   // {info, kind, quality}
+const confirmPop = $('#confirmPop');
+const closeConfirm = () => { confirmPop.hidden = true; pending = null; };
+confirmPop.addEventListener('click', e => { if (e.target.closest('[data-close-confirm]')) closeConfirm(); });
+
+function showConfirm(info) {
+  pending = { info, kind: 'video', quality: 'best' };
+  const th = $('#cfThumb');
+  th.style.backgroundImage = info.thumbnail ? `url('${info.thumbnail}')` : '';
+  $('#cfPlat').textContent = platName(info.platform) || hostOf(info.url);
+  $('#cfDur').textContent = info.duration ? fmtTime(info.duration) : '';
+  $('#cfTitle').textContent = info.title || 'Video';
+  $('#cfBy').textContent = info.uploader || hostOf(info.url);
+  renderConfirm();
+  confirmPop.hidden = false;
+}
+function renderConfirm() {
+  if (!pending) return;
+  $$('#cfKind button').forEach(b => b.classList.toggle('on', b.dataset.k === pending.kind));
+  const chips = $('#cfChips');
+  if (pending.kind === 'audio') {
+    $('#cfQLabel').textContent = t('format');
+    chips.innerHTML = ['mp3', 'm4a'].map(f =>
+      `<button class="chip ${pending.quality === f ? 'on' : ''}" data-q="${f}">${f.toUpperCase()}</button>`).join('');
+    if (!['mp3', 'm4a'].includes(pending.quality)) pending.quality = 'mp3';
+  } else {
+    $('#cfQLabel').textContent = t('quality');
+    const hs = (pending.info.heights || []).filter(h => h >= 144);
+    const opts = [['best', t('best') + (hs.length ? ' · ' + hs[0] + 'p' : '')], ...hs.map(h => [String(h), h + 'p'])];
+    if (!opts.some(([v]) => v === pending.quality)) pending.quality = 'best';
+    chips.innerHTML = opts.map(([v, label]) =>
+      `<button class="chip ${pending.quality === v ? 'on' : ''}" data-q="${v}">${esc(label)}</button>`).join('');
+  }
+  $$('#cfChips .chip').forEach(c => c.addEventListener('click', () => { pending.quality = c.dataset.q; renderConfirm(); }));
+}
+$$('#cfKind button').forEach(b => b.addEventListener('click', () => {
+  if (!pending) return;
+  pending.kind = b.dataset.k;
+  pending.quality = pending.kind === 'audio' ? 'mp3' : 'best';
+  renderConfirm();
+}));
+$('#cfGo').addEventListener('click', async () => {
+  if (!pending || starting) return;
+  const { info, kind, quality } = pending;
+  closeConfirm();
+  starting = true; analyzing = true; refreshOrb();
+  try {
+    const r2 = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: info.url, kind, quality: kind === 'audio' ? 'best' : quality,
+        audio_fmt: kind === 'audio' ? quality : 'mp3', playlist: false, title: info.title }) });
+    const j = await r2.json().catch(() => ({}));
+    if (!r2.ok) throw new Error(j.detail || 'Failed (' + r2.status + ')');
+    addJob({ id: j.job, url: info.url, title: info.title, thumb: info.thumbnail, platform: platName(info.platform) || hostOf(info.url),
+      kind, quality: kind === 'audio' ? quality.toUpperCase() : (quality === 'best' ? 'Best' : quality + 'p'),
+      playlist: false, total: 1, ts: Date.now(), titles: [info.title] });
+    toast(t('started')); askNotify();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) { toast(navigator.onLine ? e.message : t('offline'), 'err', 5200); }
+  finally { starting = false; analyzing = false; refreshOrb(); }
+});
+
 async function startFromUrl(url) {
   if (starting) return;
   starting = true; analyzing = true; refreshOrb();
@@ -229,14 +290,7 @@ async function startFromUrl(url) {
     const info = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(info.detail || 'Failed (' + r.status + ')');
     if (info.type === 'playlist') throw new Error('Playlist download is coming soon. Paste a single video link.');
-    const r2 = await fetch('/api/download', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url: info.url, kind: 'video', quality: 'best', audio_fmt: 'mp3', playlist: false, title: info.title }) });
-    const j = await r2.json().catch(() => ({}));
-    if (!r2.ok) throw new Error(j.detail || 'Failed (' + r2.status + ')');
-    addJob({ id: j.job, url: info.url, title: info.title, thumb: info.thumbnail, platform: platName(info.platform) || hostOf(info.url),
-      kind: 'video', quality: 'Best', playlist: false, total: 1, ts: Date.now(), titles: [info.title] });
-    toast(t('started')); askNotify();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showConfirm(info);
   } catch (e) { toast(navigator.onLine ? e.message : t('offline'), 'err', 5200); }
   finally { starting = false; analyzing = false; refreshOrb(); }
 }
@@ -445,7 +499,7 @@ const openDrawer = () => { renderHistory(); drawerWrap.hidden = false; drawer.cl
 function closeDrawer() { if (drawerWrap.hidden) return; drawer.classList.add('out'); setTimeout(() => { drawerWrap.hidden = true; document.body.style.overflow = ''; }, 230); }
 $('#histBtn').addEventListener('click', openDrawer);
 drawerWrap.addEventListener('click', e => { if (e.target.closest('[data-close-drawer]')) closeDrawer(); });
-addEventListener('keydown', e => { if (e.key === 'Escape') { closePaste(); closeDrawer(); closePop(); } });
+addEventListener('keydown', e => { if (e.key === 'Escape') { closePaste(); closeConfirm(); closeDrawer(); closePop(); } });
 
 /* ───────────────────────── PWA install ───────────────────────── */
 let deferred = null;
