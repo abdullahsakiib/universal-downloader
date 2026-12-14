@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: universal-downloader
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: FILE_TTL_MIN
+        value: "45"
+      - key: MAX_JOBS
+        value: "3"
+      - key: MAX_FILESIZE_MB
+        value: "2048"
+      # YouTube often blocks datacenter IPs. Paste your cookies.txt content here
+      # (or add it as a Secret File and set COOKIES_FILE=/etc/secrets/cookies.txt)
+      - key: YT_COOKIES
+        sync: false
